@@ -23,7 +23,12 @@ string loadDNA(const string& filename) {
     string line;
 
     while (getline(file, line)) {
-        dna += line;
+        if (!line.empty() && line[0] == '>') continue;      //skip FASTA header lines, like bruteForceSearch and rabinKarpSearch do
+        for (char c : line) {
+            if (c == '\r') continue;                         //drop the '\r' that Windows puts at the end of every line
+            if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';     //read lowercase bases as uppercase so every algorithm compares the same letters
+            dna += c;
+        }
     }
 
     file.close();
@@ -55,7 +60,7 @@ int Aho_CorasickCount(const string& DNA,string patterns[],int size){
 //helper function that easily returns count of the suffix array algorithm so its easier to call many times
 int suffixArrayCount( const string& dna, const string& pattern){
     SuffixTuple* tuples = suffixArrayBuilder(dna);
-    int count = countPattern(dna, tuples, pattern.length(), pattern);
+    int count = countPattern(dna, tuples, (int)dna.length(), pattern);   //length = number of suffixes, which is the text length
     return count;
 }
 
@@ -83,10 +88,27 @@ int main() {
     int patternNumber;                                   
     cout<<"how many patterns do you want to find?"<<endl;
     cin>>patternNumber;                                  
+    while (!cin || patternNumber <= 0) {                 //a negative count would crash new string[], so keep asking for a positive number
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << "please enter a positive number: ";
+        cin >> patternNumber;
+    }
     string* patterns=new string[patternNumber];          
     for(int i=0;i<patternNumber;i++){                    
         cout<<"enter pattern: ";                         
         cin>>patterns[i];                                
+        for (char& c : patterns[i]) {                    //read lowercase as uppercase, same as the DNA text
+            if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
+        }
+        bool repeated = false;
+        for (int j = 0; j < i; j++) {
+            if (patterns[j] == patterns[i]) repeated = true;
+        }
+        if (!isValidDNA(patterns[i]) || repeated) {      //BMH returns -1 for other letters, and Aho-Corasick counts a repeated pattern only once
+            cout << "patterns must use only A, C, G, T and be different from each other, try again" << endl;
+            i--;
+        }
     }                                                    
 
     
