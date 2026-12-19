@@ -25,7 +25,8 @@ size_t rabinKarpSearch(ifstream& file, const string& pattern) {
         if (c == '\n') {atLineStart = true; inHeader = false; continue;} // A new line starts here so the header line is over. I skip the new line character itself.
         if (atLineStart && c == '>') {inHeader = true;} // A line that starts with > is a header in a FASTA file so I mark it.
         atLineStart = false; // We already read a character of this line so we are no longer at its beginning.
-        if (inHeader || c == ' ') {continue;} // I am skipping header lines and spaces because they are not part of the DNA text.
+        if (inHeader || c == ' ' || c == '\r') {continue;} // I am skipping header lines, spaces and the '\r' that Windows puts at the end of every line because they are not part of the DNA text.
+        if (c >= 'a' && c <= 'z') {c = c - 'a' + 'A';} // I am turning lowercase letters into uppercase so they match the pattern.
         text += c; // I am adding the character to the end of the text.
     }
 
