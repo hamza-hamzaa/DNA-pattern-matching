@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA pattern matcher</title>
+<meta name="claude:search" content="An animated DNA pattern matching app that searches a DNA sequence for several patterns with five algorithms: Aho-Corasick, brute force, Rabin-Karp, Boyer-Moore-Horspool and a suffix array. You paste or upload a sequence, add patterns, and compare match counts, positions and timings, then step through how each algorithm and its data structure works. It looks like a genomics lab tool with colour-coded bases on a white or deep teal ground. Also a string search visualizer and algorithm benchmark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#071819);--ink:light-dark(#0f1c1e,#e4efee);--muted:light-dark(#4d6366,#9fb6b7);
+--surface:light-dark(#eff5f4,#0d2425);--surface2:light-dark(#e2ecea,#13302f);--line:light-dark(#d3e0de,#1e3c3c);
+--band:light-dark(#0b3b3c,#0b2a2b);--bandInk:#f2fbf9;--bandMuted:#a9d4cf;
+--primary:light-dark(#0b3b3c,#5fd3c4);--onPrimary:light-dark(#ffffff,#03201e);
+--accent:#ff2e7e;--good:light-dark(#13945a,#3ccf86);--bad:light-dark(#d93a30,#ff6f63);
+--A:light-dark(#13945a,#3ccf86);--C:light-dark(#2563d9,#78a6ff);--G:light-dark(#b97f00,#f5bf3a);--T:light-dark(#d93a30,#ff6f63);
+--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--sans:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:700}
+h3{font-size:17px;font-weight:700}
+p{margin:0}
+code,.mono{font-family:var(--mono)}
+code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+@media(min-width:1400px){.wrap{padding-inline:0}}
+.band{background:var(--band);color:var(--bandInk)}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:center;padding-block:28px 22px}
+header p{color:var(--bandMuted);margin-top:10px;max-width:46ch;font-size:17px}
+header .src{margin-top:12px;font-size:14px;color:var(--bandMuted)}
+header .src a{color:var(--bandInk)}
+#helix{width:100%;height:150px;display:block}
+@media(max-width:760px){header .wrap{grid-template-columns:1fr}#helix{height:96px}}
+
+main .wrap{padding-block:24px 56px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border-radius:14px;padding:20px}
+.panel+.panel{margin-top:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+label.lab,.lab{font-weight:700;font-size:15px;display:block;margin-bottom:8px}
+.hint{color:var(--muted);font-size:14px}
+textarea,input[type=text],input[type=number],select{font:16px var(--sans);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{font-family:var(--mono);font-size:14px;line-height:1.5;min-height:150px;resize:vertical;word-break:break-all}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{font:600 15px var(--sans);min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+button:hover{border-color:var(--primary)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--primary);color:var(--onPrimary);border-color:var(--primary);font-size:16px;padding:0 22px}
+button.small{min-height:36px;padding:0 12px;font-size:14px}
+button svg{width:18px;height:18px;flex:none}
+.drop{position:relative}
+.drop.over textarea{border-color:var(--accent);border-style:dashed}
+.filechip{display:none;align-items:center;gap:12px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px;min-height:150px}
+.filechip.on{display:flex}
+.filechip strong{display:block}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:15px;display:none}
+.msg.on{display:block}
+.msg.err{background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.msg.ok{background:color-mix(in srgb,var(--good) 14%,transparent)}
+.msg button{margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:600 15px var(--mono);border-radius:999px;padding:4px 4px 4px 12px;background:var(--bg);border:2px solid var(--pc)}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.chip button{min-height:32px;width:32px;padding:0;border:0;border-radius:50%;background:transparent}
+.chip button:hover{background:var(--surface2)}
+.addp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.addp input{font-family:var(--mono);text-transform:uppercase}
+.algos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.algos label{display:flex;align-items:center;gap:10px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px;font-size:15px;cursor:pointer}
+.algos input,.opt input{width:20px;height:20px;accent-color:var(--primary)}
+.opt{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:12px}
+.opt input{margin-top:2px;flex:none}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.runrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:18px}
+.runs{display:flex;align-items:center;gap:8px;font-size:15px}
+.runs select{width:auto;min-height:44px}
+
+.headline{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.01em;line-height:1.05}
+.verdict{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:15px;padding:6px 12px;border-radius:999px}
+.verdict.ok{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.verdict.no{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.verdict svg{width:18px;height:18px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.fig b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig span{color:var(--muted);font-size:14px}
+.bars{margin-top:6px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.bar:first-child{border-top:0}
+.bar .nm{font-weight:600;font-size:15px}
+.bar .nm small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.bar .tr{height:14px;background:var(--surface2);border-radius:7px;overflow:hidden}
+.bar .fl{height:100%;background:var(--primary);border-radius:7px;min-width:3px}
+.bar.best .fl{background:var(--accent)}
+.bar .ms{font:600 15px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.bar .ms small{display:block;font:400 13px var(--sans);color:var(--muted)}
+.bar.off{opacity:.45}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 84px}.bar .tr{grid-column:1/-1;grid-row:2}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--muted);font-weight:600;border-top:0}
+td.num{font-variant-numeric:tabular-nums;font-weight:700}
+.pos{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.ok-t{color:var(--good);font-weight:700}.no-t{color:var(--bad);font-weight:700}
+.progress{margin-top:14px;display:none}
+.progress.on{display:block}
+.progress .tr{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-top:6px}
+.progress .fl{height:100%;width:0;background:var(--accent);transition:width .2s}
+
+nav.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:32px 0 20px;overflow-x:auto}
+nav.tabs button{border:0;border-radius:10px 10px 0 0;background:transparent;font-size:16px;color:var(--muted);flex:none;border-bottom:3px solid transparent;margin-bottom:-1.5px}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.view{display:none}.view.on{display:block}
+
+/* sequence viewer */
+.seqtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seqtools input{width:150px}
+.seq{font:15px/1.9 var(--mono);background:var(--surface);border-radius:14px;padding:14px 16px;white-space:pre}
+.seq .ln{color:var(--muted);user-select:none;display:inline-block;text-align:right;margin-right:12px}
+.b-A{color:var(--A)}.b-C{color:var(--C)}.b-G{color:var(--G)}.b-T{color:var(--T)}
+.seq .m{border-radius:3px;box-shadow:inset 0 -3px 0 var(--pc)}
+.seq .m.mm{box-shadow:inset 0 -3px 0 var(--pc),inset 0 3px 0 var(--pc2)}
+.seq .m{background:color-mix(in srgb,var(--pc) 22%,transparent)}
+.seq .cur{outline:2px solid var(--accent);outline-offset:0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;background:var(--pc)}
+
+/* how it works */
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.seg button[aria-pressed=true]{background:var(--primary);color:var(--onPrimary);border-color:var(--primary)}
+.explain{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;align-items:start}
+@media(max-width:900px){.explain{grid-template-columns:1fr}}
+.stage{font:16px var(--mono);overflow-x:auto;padding:8px 0 4px}
+.cells{display:flex;gap:3px;width:max-content}
+.cell{width:30px;height:34px;display:grid;place-items:center;border-radius:6px;background:var(--bg);font-weight:600;position:relative}
+.cell small{position:absolute;top:-17px;font-size:11px;color:var(--muted);font-weight:400}
+.cell.win{background:var(--surface2)}
+.cell.hit{background:color-mix(in srgb,var(--good) 30%,var(--bg));}
+.cell.miss{background:color-mix(in srgb,var(--bad) 30%,var(--bg));}
+.cell.ghost{background:transparent}
+.cell.key{outline:2px solid var(--accent)}
+.prow{margin-top:6px}
+.narr{margin-top:14px;font-size:16px;min-height:3.2em}
+.ctr{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.ctr .count{font:600 14px var(--mono);color:var(--muted);margin-left:auto}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:6px}
+.stats b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stats span{font-size:14px;color:var(--muted)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-top:10px}
+.slot{border-radius:6px;background:var(--bg);font:12px var(--mono);text-align:center;padding:4px 0;color:var(--muted)}
+.slot b{display:block;font-size:15px;color:var(--ink)}
+.slot.occ{background:color-mix(in srgb,var(--accent) 18%,var(--bg))}
+.sh{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.sh div{background:var(--bg);border-radius:8px;padding:8px;text-align:center}
+.sh b{display:block;font:700 20px var(--mono)}
+.sh span{font-size:13px;color:var(--muted)}
+#trie{width:100%;display:block}
+.trie-wrap{background:var(--bg);border-radius:12px;overflow-x:auto}
+.satable td{font-family:var(--mono);font-size:14px;padding:6px 8px}
+.satable tr.inr td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+.prose{max-width:68ch}
+.prose p+p{margin-top:10px}
+
+/* program output */
+pre.out{background:#0b1c1d;color:#d8ecea;border-radius:14px;padding:18px;font:14px/1.6 var(--mono);margin:0}
+.outhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{padding-block:22px}
+
+/* motion */
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 0%,transparent)}}
+@keyframes sweep{from{background-position:200% 0}to{background-position:-200% 0}}
+header h1{animation:rise .8s cubic-bezier(.2,.8,.2,1) both}
+header p{animation:rise .8s .12s cubic-bezier(.2,.8,.2,1) both}
+header .src{animation:rise .8s .22s cubic-bezier(.2,.8,.2,1) both}
+#helix{animation:fade 1.2s .1s both}
+.grid>section>.panel{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.grid>section:first-child>.panel{animation-delay:.3s}
+.grid>section:last-child>.panel:nth-child(1){animation-delay:.4s}
+.grid>section:last-child>.panel:nth-child(2){animation-delay:.5s}
+.grid>section:last-child>.panel:nth-child(3){animation-delay:.6s}
+nav.tabs{animation:fade .7s .7s both}
+.view.on{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.chip.new{animation:pop .4s cubic-bezier(.2,1.5,.4,1) both}
+.verdict{animation:pop .45s .15s cubic-bezier(.2,1.4,.4,1) both}
+.fig{animation:rise .5s both}.fig:nth-child(2){animation-delay:.08s}.fig:nth-child(3){animation-delay:.16s}
+.bar .fl{transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.bar{animation:rise .5s both}
+#ptable tbody tr{animation:rise .45s both}
+.seq .m{animation:fade .6s both}
+.cell{transition:background-color .25s,transform .25s}
+.cell.hit,.cell.miss{transform:translateY(-2px)}
+button{transition:transform .12s,background-color .2s,border-color .2s,color .2s}
+button:active:not(:disabled){transform:scale(.96)}
+button.primary.busy{animation:pulse 1.2s infinite}
+.progress .fl{background:linear-gradient(90deg,var(--accent),#ff8ab4,var(--accent));background-size:200% 100%;animation:sweep 1.4s linear infinite}
+.msg.on{animation:rise .35s both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:400}.stack td:empty{display:none}.figs{grid-template-columns:1fr 1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>DNA pattern matcher</h1>
+      <p>Search a DNA sequence for many patterns at once with the five algorithms from our C++ project, and see which one wins.</p>
+      <div class="src">Algorithms ported from <a href="https://github.com/hamza-hamzaa/DNA-pattern-matching">hamza-hamzaa/DNA-pattern-matching</a></div>
+    </div>
+    <svg id="helix" viewBox="0 0 600 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Double helix drawn from the first bases of the sequence"></svg>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="grid">
+      <section aria-label="Input">
+        <div class="panel">
+          <div class="row between" style="margin-bottom:8px">
+            <label class="lab" for="seq" style="margin:0">DNA sequence</label>
+            <span class="hint" id="seqStat"></span>
+          </div>
+          <div class="drop" id="drop">
+            <textarea id="seq" spellcheck="false" autocomplete="off" placeholder="Paste a sequence, a FASTA file, or drop a .txt file here"></textarea>
+            <div class="filechip" id="fileChip">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+              <div style="flex:1"><strong id="fileName"></strong><span class="hint" id="fileInfo"></span></div>
+              <button class="small" id="fileClear" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="small" type="button" id="upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload file</button>
+            <input type="file" id="file" accept=".txt,.fa,.fasta,.fna,.seq,text/plain" hidden>
+            <button class="small" type="button" data-sample="repo">Repo dna.txt</button>
+            <button class="small" type="button" data-sample="5k">Random 5,000</button>
+            <button class="small" type="button" data-sample="1m">Random 1 million</button>
+          </div>
+          <div class="msg" id="seqMsg" role="status"></div>
+          <hr>
+          <span class="lab" id="patLab">Patterns</span>
+          <div class="chips" id="chips" aria-labelledby="patLab"></div>
+          <form class="addp" id="addForm" autocomplete="off">
+            <input type="text" id="patIn" aria-label="Add a pattern" placeholder="Add pattern, e.g. GATTACA" spellcheck="false" autocapitalize="characters">
+            <button type="submit">Add</button>
+          </form>
+          <p class="hint" style="margin-top:8px">Letters A, C, G, T only. Paste several at once, separated by spaces or commas.</p>
+          <div class="msg err" id="patMsg" role="status"></div>
+          <hr>
+          <span class="lab">Algorithms</span>
+          <div class="algos" id="algos"></div>
+          <label class="opt"><input type="checkbox" id="rebuild" checked> <span>Rebuild the suffix array for every pattern, as <code>main.cpp</code> does. Turn off to build it once and reuse it.</span></label>
+          <div class="runrow">
+            <div class="runs"><label for="runs">Timing runs</label>
+              <select id="runs"><option value="1">1</option><option value="3">3 (median)</option><option value="7">7 (median)</option></select>
+            </div>
+            <div class="row">
+              <button type="button" id="stop" hidden>Stop</button>
+              <button class="primary" type="button" id="run"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Search</button>
+            </div>
+          </div>
+          <div class="progress" id="prog"><span class="hint" id="progText">Working</span><div class="tr"><div class="fl" id="progBar"></div></div></div>
+        </div>
+      </section>
+
+      <section aria-label="Results">
+        <div class="panel" id="results">
+          <div class="headline" id="headline">Ready to search</div>
+          <div id="verdict"></div>
+          <div class="figs" id="figs"></div>
+        </div>
+        <div class="panel">
+          <div class="row between"><h2>Time by algorithm</h2><span class="hint" id="timeNote"></span></div>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div class="panel">
+          <h2 style="margin-bottom:6px">Matches by pattern</h2>
+          <div class="scroll"><table class="stack" id="ptable"><thead><tr><th>Pattern</th><th>Matches</th><th>First positions</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="t-seq" aria-selected="true" aria-controls="v-seq" data-v="seq">Sequence</button>
+      <button role="tab" id="t-how" aria-selected="false" aria-controls="v-how" data-v="how">How it works</button>
+      <button role="tab" id="t-out" aria-selected="false" aria-controls="v-out" data-v="out">Program output</button>
+    </nav>
+
+    <section class="view on" id="v-seq" role="tabpanel" aria-labelledby="t-seq">
+      <div class="seqtools">
+        <button class="small" type="button" id="pgPrev" aria-label="Previous page">Previous</button>
+        <button class="small" type="button" id="pgNext" aria-label="Next page">Next</button>
+        <button class="small" type="button" id="mPrev">Previous match</button>
+        <button class="small" type="button" id="mNext">Next match</button>
+        <form id="goForm" class="row"><input type="number" id="goPos" min="0" placeholder="Go to position" aria-label="Go to position"><button class="small" type="submit">Go</button></form>
+        <span class="hint" id="pgInfo"></span>
+      </div>
+      <div class="scroll"><div class="seq" id="seqView"></div></div>
+      <div class="legend" id="legend"></div>
+      <p class="note">Positions start at 0, like the C++ code. Overlapping matches are counted, as in the project.</p>
+    </section>
+
+    <section class="view" id="v-how" role="tabpanel" aria-labelledby="t-how">
+      <div class="seg" id="howAlgo" role="group" aria-label="Algorithm"></div>
+      <div class="row" style="margin-bottom:16px">
+        <label for="howPat" class="hint">Pattern</label>
+        <select id="howPat" style="width:auto;min-width:160px;font-family:var(--mono)"></select>
+      </div>
+      <div class="explain">
+        <div class="panel" id="howMain"></div>
+        <div class="panel" id="howSide"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-out" role="tabpanel" aria-labelledby="t-out">
+      <div class="outhead">
+        <p class="prose">This is the table <code>main()</code> prints, filled with this run's counts and browser timings in milliseconds.</p>
+        <button class="small" type="button" id="copyOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button>
+      </div>
+      <pre class="out" id="cppOut">Run a search to see the output.</pre>
+      <h3 style="margin:24px 0 10px">Build and run the C++ version</h3>
+      <div class="outhead"><span class="hint">From the repository folder</span><button class="small" type="button" id="copyBuild"><span>Copy</span></button></div>
+      <pre class="out" id="buildCmd">g++ -std=c++17 -O2 main.cpp BMH.cpp bruteforce.cpp rabinkarp.cpp SuffixArray.cpp HashTable.cpp -o dna
+./dna</pre>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap">Runs entirely in your browser. What you paste or upload is searched on your device and is not sent anywhere.</div></footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
