@@ -16,7 +16,7 @@ size_t bruteForceSearch(ifstream& file, const string& pattern) {
     bool inHeader = false; // I am using this variable to know if we are inside a header line that starts with the > symbol.
     while (file.get(c)) { // I am reading the file one character at a time until there is nothing left to read.
         if (c == '\n') {atLineStart = true; inHeader = false; continue;} // A new line starts here so the header line is over. I skip the new line character itself.
-        if (atLineStart && c == '>') {inHeader = true;} // A line that starts with > is a header in a FASTA file so I mark it.
+        if (atLineStart && c == '>') {inHeader = true;} // If a line starts with >, I mark it as a header so it can be skipped.
         atLineStart = false; // We already read a character of this line so we are no longer at its beginning.
         if (inHeader || c == ' ') {continue;} // I am skipping header lines and spaces because they are not part of the DNA text.
         text += c; // I am adding the character to the end of the text.
